@@ -1,5 +1,6 @@
 
 
+
 name: Build Olive Clock APK
 
 on:
@@ -27,17 +28,49 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Extract Android project
+      - name: Extract project
+        run: unzip -o OliveClockWidget_CloudBuild.zip -d project
+
+      - name: Fix widget layout
         run: |
-          unzip -o OliveClockWidget_CloudBuild.zip -d project
+          python3 <<'PY'
+          from pathlib import Path
+
+          layout = Path("project/app/src/main/res/layout/olive_clock_widget.xml")
+          info = Path("project/app/src/main/res/xml/olive_clock_widget_info.xml")
+
+          s = layout.read_text()
+
+          # Smaller date text to prevent clipping
+          s = s.replace('android:textSize="12sp"',
+                        'android:textSize="9sp"', 1)
+
+          # Move minutes closer to hours
+          marker = 'android:id="@+id/minute_text"'
+          pos = s.find(marker)
+          if pos >= 0:
+              tail = s[pos:]
+              tail = tail.replace(
+                  'android:layout_height="wrap_content"',
+                  'android:layout_height="wrap_content"\n'
+                  '        android:layout_marginTop="-12dp"', 1)
+              s = s[:pos] + tail
+
+          layout.write_text(s)
+
+          # Increase minimum widget width
+          t = info.read_text()
+          t = t.replace('android:minWidth="110dp"',
+                        'android:minWidth="180dp"')
+          info.write_text(t)
+          PY
 
       - name: Fix TextClock locale attribute
         run: |
           sed -i 's/ android:locale="ru_RU"//g' project/app/src/main/res/layout/olive_clock_widget.xml
 
       - name: Build APK
-        run: |
-          gradle -p project assembleDebug
+        run: gradle -p project assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -45,3 +78,4 @@ jobs:
           name: OliveClock-debug-apk
           path: project/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
