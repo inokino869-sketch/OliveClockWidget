@@ -1,4 +1,5 @@
 
+
 name: Build Olive Clock APK
 
 on:
@@ -29,6 +30,10 @@ jobs:
       - name: Extract Android project
         run: |
           unzip -o OliveClockWidget_CloudBuild.zip -d project
+
+      - name: Fix TextClock locale attribute
+        run: |
+          sed -i 's/ android:locale="ru_RU"//g' project/app/src/main/res/layout/olive_clock_widget.xml
 
       - name: Build APK
         run: |
